@@ -8,6 +8,7 @@ import br.com.vidaconecta.identity.web.ForgotPasswordRequest;
 import br.com.vidaconecta.identity.web.MessageResponse;
 import br.com.vidaconecta.identity.web.ResetPasswordRequest;
 import br.com.vidaconecta.shared.api.BusinessException;
+import br.com.vidaconecta.shared.infrastructure.MaskUtil;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
@@ -51,9 +52,17 @@ public class PasswordResetService {
 	@Transactional
 	public MessageResponse requestReset(ForgotPasswordRequest request) {
 		String email = request.email().trim().toLowerCase(Locale.ROOT);
-		userRepository.findByEmailIgnoreCase(email)
-				.filter(User::isEnabled)
-				.ifPresent(this::issueTokenAndNotify);
+		String maskedEmail = MaskUtil.maskEmail(email);
+		log.info("Pedido de reset de senha recebido para {}", maskedEmail);
+		userRepository.findByEmailIgnoreCase(email).ifPresentOrElse(
+				user -> {
+					if (!user.isEnabled()) {
+						log.info("Reset de senha ignorado: conta desativada para {}", maskedEmail);
+						return;
+					}
+					issueTokenAndNotify(user, maskedEmail);
+				},
+				() -> log.info("Reset de senha ignorado: nenhuma conta para {}", maskedEmail));
 		return new MessageResponse(REQUEST_MESSAGE);
 	}
 
@@ -67,13 +76,13 @@ public class PasswordResetService {
 		user.changePassword(passwordEncoder.encode(request.password()));
 		resetToken.markUsed();
 		tokenRepository.revokeUnusedByUserId(user.getId(), Instant.now());
+		log.info("Senha redefinida com sucesso para {}", MaskUtil.maskEmail(user.getEmail()));
 		return new MessageResponse(RESET_MESSAGE);
 	}
 
-	private void issueTokenAndNotify(User user) {
+	private void issueTokenAndNotify(User user, String maskedEmail) {
 		Instant now = Instant.now();
 		UUID userId = user.getId();
-		String email = user.getEmail();
 		tokenRepository.revokeUnusedByUserId(userId, now);
 		String rawToken = UUID.randomUUID().toString();
 		PasswordResetToken token = PasswordResetToken.create(
@@ -81,11 +90,19 @@ public class PasswordResetService {
 				PasswordResetTokenHasher.hash(rawToken),
 				now.plus(TOKEN_TTL));
 		tokenRepository.save(token);
-		String resetUrl = resetUrl(rawToken);
+		String frontendBase = mailProperties.frontendBaseUrl().replaceAll("/$", "");
+		log.info(
+				"Token de reset gerado para {} (expira em {} min). Remetente={}, front={}, sender={}",
+				maskedEmail,
+				TOKEN_TTL.toMinutes(),
+				mailProperties.from(),
+				frontendBase,
+				mailSender.getClass().getSimpleName());
 		try {
-			mailSender.sendPasswordReset(email, resetUrl);
+			mailSender.sendPasswordReset(user.getEmail(), resetUrl(rawToken));
+			log.info("Envio de e-mail de reset disparado para {}", maskedEmail);
 		} catch (RuntimeException exception) {
-			log.warn("Pedido de reset persistido, mas o e-mail não foi enviado para {}", email, exception);
+			log.error("Falha ao enviar e-mail de reset para {}", maskedEmail, exception);
 		}
 	}
 

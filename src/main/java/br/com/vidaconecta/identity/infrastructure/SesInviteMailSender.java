@@ -2,6 +2,7 @@ package br.com.vidaconecta.identity.infrastructure;
 
 import br.com.vidaconecta.identity.application.InviteMailSender;
 import br.com.vidaconecta.identity.application.MailProperties;
+import br.com.vidaconecta.shared.infrastructure.MaskUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import software.amazon.awssdk.services.ses.SesClient;
@@ -10,6 +11,8 @@ import software.amazon.awssdk.services.ses.model.Content;
 import software.amazon.awssdk.services.ses.model.Destination;
 import software.amazon.awssdk.services.ses.model.Message;
 import software.amazon.awssdk.services.ses.model.SendEmailRequest;
+import software.amazon.awssdk.services.ses.model.SendEmailResponse;
+import software.amazon.awssdk.services.ses.model.SesException;
 
 public class SesInviteMailSender implements InviteMailSender {
 
@@ -34,7 +37,7 @@ public class SesInviteMailSender implements InviteMailSender {
 				<p>Se você não esperava este convite, ignore esta mensagem.</p>
 				""".formatted(doctorName, inviteUrl, inviteUrl);
 		try {
-			sesClient.sendEmail(SendEmailRequest.builder()
+			SendEmailResponse response = sesClient.sendEmail(SendEmailRequest.builder()
 					.source(mailProperties.from())
 					.destination(Destination.builder().toAddresses(to).build())
 					.message(Message.builder()
@@ -44,8 +47,16 @@ public class SesInviteMailSender implements InviteMailSender {
 									.build())
 							.build())
 					.build());
+			log.info("SES aceitou convite de médico para {} (messageId={})", MaskUtil.maskEmail(to), response.messageId());
+		} catch (SesException exception) {
+			log.error(
+					"SES recusou convite de médico para {}: {}",
+					MaskUtil.maskEmail(to),
+					exception.awsErrorDetails() == null ? exception.getMessage() : exception.awsErrorDetails().errorMessage(),
+					exception);
+			throw exception;
 		} catch (RuntimeException exception) {
-			log.error("Falha ao enviar convite via SES para {}", to, exception);
+			log.error("Falha ao enviar convite via SES para {}", MaskUtil.maskEmail(to), exception);
 			throw exception;
 		}
 	}
@@ -62,7 +73,7 @@ public class SesInviteMailSender implements InviteMailSender {
 				<p>Se você não pediu esta alteração, ignore esta mensagem.</p>
 				""".formatted(resetUrl, resetUrl, resetUrl);
 		try {
-			sesClient.sendEmail(SendEmailRequest.builder()
+			SendEmailResponse response = sesClient.sendEmail(SendEmailRequest.builder()
 					.source(mailProperties.from())
 					.destination(Destination.builder().toAddresses(to).build())
 					.message(Message.builder()
@@ -72,8 +83,16 @@ public class SesInviteMailSender implements InviteMailSender {
 									.build())
 							.build())
 					.build());
+			log.info("SES aceitou e-mail de reset para {} (messageId={})", MaskUtil.maskEmail(to), response.messageId());
+		} catch (SesException exception) {
+			log.error(
+					"SES recusou e-mail de reset para {}: {}",
+					MaskUtil.maskEmail(to),
+					exception.awsErrorDetails() == null ? exception.getMessage() : exception.awsErrorDetails().errorMessage(),
+					exception);
+			throw exception;
 		} catch (RuntimeException exception) {
-			log.error("Falha ao enviar reset de senha via SES para {}", to, exception);
+			log.error("Falha ao enviar reset de senha via SES para {}", MaskUtil.maskEmail(to), exception);
 			throw exception;
 		}
 	}
