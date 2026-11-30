@@ -12,4 +12,9 @@ public class LoggingInviteMailSender implements InviteMailSender {
 	public void sendDoctorInvite(String to, String doctorName, String inviteUrl) {
 		log.info("Convite de médico para {} <{}>: {}", doctorName, to, inviteUrl);
 	}
+
+	@Override
+	public void sendPasswordReset(String to, String resetUrl) {
+		log.info("Reset de senha para {}: {}", to, resetUrl);
+	}
 }
