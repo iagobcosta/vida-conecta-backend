@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import br.com.vidaconecta.identity.api.CurrentUser;
 import br.com.vidaconecta.identity.application.AdminStaffService;
 import br.com.vidaconecta.identity.application.AuthService;
+import br.com.vidaconecta.identity.application.PasswordResetService;
 import jakarta.validation.Valid;
 
 @RestController
@@ -17,10 +18,15 @@ public class AuthController {
 
     private final AuthService authService;
     private final AdminStaffService adminStaffService;
+    private final PasswordResetService passwordResetService;
 
-    public AuthController(AuthService authService, AdminStaffService adminStaffService) {
+    public AuthController(
+            AuthService authService,
+            AdminStaffService adminStaffService,
+            PasswordResetService passwordResetService) {
         this.authService = authService;
         this.adminStaffService = adminStaffService;
+        this.passwordResetService = passwordResetService;
     }
 
     @PostMapping("/register")
@@ -49,6 +55,16 @@ public class AuthController {
     @PostMapping("/login")
     public TokenResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
+    }
+
+    @PostMapping("/forgot-password")
+    public MessageResponse forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        return passwordResetService.requestReset(request);
+    }
+
+    @PostMapping("/reset-password")
+    public MessageResponse resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        return passwordResetService.resetPassword(request);
     }
 
     @GetMapping("/me")

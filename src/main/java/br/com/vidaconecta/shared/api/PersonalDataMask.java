@@ -10,9 +10,9 @@ public final class PersonalDataMask {
 			return null;
 		}
 		String digits = cpf.replaceAll("\\D", "");
-		if (digits.length() < 2) {
+		if (digits.length() < 5) {
 			return "***";
 		}
-		return "***.***.***-" + digits.substring(digits.length() - 2);
+		return digits.substring(0, 3) + ".***.***-" + digits.substring(digits.length() - 2);
 	}
 }
