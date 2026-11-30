@@ -22,14 +22,15 @@ class IdentityTests extends AbstractIntegrationTest {
 	void shouldRegisterLoginAndReturnCurrentUser() throws Exception {
 		String suffix = uniqueSuffix();
 		String email = "paciente." + suffix + "@vidaconecta.test";
-		String token = registerPatient(email, cpf(suffix, "01"));
+		String patientCpf = cpf(suffix, "01");
+		String token = registerPatient(email, patientCpf);
 
 		mockMvc.perform(get("/api/v1/auth/me").header("Authorization", bearer(token)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.email").value(email))
 				.andExpect(jsonPath("$.role").value("PACIENTE"))
 				.andExpect(jsonPath("$.fullName").value("Paciente Teste"))
-				.andExpect(jsonPath("$.cpf").value(startsWith("***.***.***-")));
+				.andExpect(jsonPath("$.cpf").value(startsWith(patientCpf.substring(0, 3) + ".***.***-")));
 
 		mockMvc.perform(post("/api/v1/auth/login")
 						.contentType(MediaType.APPLICATION_JSON)
